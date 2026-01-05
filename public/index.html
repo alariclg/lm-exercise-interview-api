@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Authentification JWT</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        max-width: 600px;
+        margin: 50px auto;
+        padding: 20px;
+        background-color: #f5f5f5;
+      }
+      .container {
+        background: white;
+        padding: 30px;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      h1 {
+        color: #333;
+        margin-bottom: 30px;
+      }
+      .form-group {
+        margin-bottom: 15px;
+      }
+      label {
+        display: block;
+        margin-bottom: 5px;
+        color: #555;
+        font-weight: bold;
+      }
+      input {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        box-sizing: border-box;
+      }
+      button {
+        background-color: #007bff;
+        color: white;
+        padding: 10px 20px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        margin-right: 10px;
+        margin-top: 10px;
+      }
+      button:hover {
+        background-color: #0056b3;
+      }
+      .success {
+        color: green;
+        margin-top: 15px;
+        padding: 10px;
+        background-color: #d4edda;
+        border-radius: 4px;
+      }
+      .error {
+        color: red;
+        margin-top: 15px;
+        padding: 10px;
+        background-color: #f8d7da;
+        border-radius: 4px;
+      }
+      .info {
+        color: #004085;
+        margin-top: 15px;
+        padding: 10px;
+        background-color: #cce5ff;
+        border-radius: 4px;
+      }
+      .profile-section {
+        margin-top: 30px;
+        padding: 20px;
+        background-color: #f8f9fa;
+        border-radius: 4px;
+        display: none;
+      }
+      .profile-section.active {
+        display: block;
+      }
+      pre {
+        background-color: #f4f4f4;
+        padding: 10px;
+        border-radius: 4px;
+        overflow-x: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🔐 Authentification JWT</h1>
+
+      <!-- Formulaire de connexion -->
+      <div class="form-group">
+        <label for="username">Nom d'utilisateur</label>
+        <input type="text" id="username" placeholder="Votre nom" />
+      </div>
+
+      <div class="form-group">
+        <label for="password">Mot de passe</label>
+        <input type="password" id="password" placeholder="lepiremotdepasse" />
+      </div>
+
+      <button onclick="login()">Se connecter</button>
+      <button onclick="getProfile()">Récupérer le profil</button>
+      <button onclick="logout()">Se déconnecter</button>
+
+      <div id="message"></div>
+
+      <!-- Section profil -->
+      <div id="profileSection" class="profile-section">
+        <h2>👤 Profil utilisateur</h2>
+        <pre id="profileData"></pre>
+        <p><small>Les données sont stockées dans le localStorage</small></p>
+      </div>
+    </div>
+
+    <script>
+      // Fonction de connexion
+      async function login() {
+        const username = document.getElementById("username").value;
+        const password = document.getElementById("password").value;
+        const messageDiv = document.getElementById("message");
+
+        if (!password) {
+          messageDiv.innerHTML =
+            '<div class="error">Veuillez entrer un mot de passe</div>';
+          return;
+        }
+
+        try {
+          const response = await fetch("/auth", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              user: username || "utilisateur",
+              password: password,
+            }),
+          });
+
+          const data = await response.json();
+
+          if (response.ok) {
+            // Stocker le token et l'utilisateur dans le localStorage
+            localStorage.setItem("token", data.token);
+            localStorage.setItem("user", data.user);
+
+            messageDiv.innerHTML =
+              '<div class="success">✓ Authentification réussie ! Token stocké dans le localStorage</div>';
+
+            // Récupérer automatiquement le profil
+            setTimeout(getProfile, 500);
+          } else {
+            messageDiv.innerHTML = `<div class="error">✗ ${data.message}</div>`;
+          }
+        } catch (error) {
+          messageDiv.innerHTML = `<div class="error">✗ Erreur: ${error.message}</div>`;
+        }
+      }
+
+      // Fonction pour récupérer le profil
+      async function getProfile() {
+        const token = localStorage.getItem("token");
+        const messageDiv = document.getElementById("message");
+        const profileSection = document.getElementById("profileSection");
+        const profileData = document.getElementById("profileData");
+
+        if (!token) {
+          messageDiv.innerHTML =
+            '<div class="error">Vous devez vous connecter d\'abord</div>';
+          return;
+        }
+
+        try {
+          const response = await fetch("/profile", {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          });
+
+          const data = await response.json();
+
+          if (response.ok) {
+            // Stocker les données du profil dans le localStorage
+            localStorage.setItem("profile", JSON.stringify(data));
+
+            // Afficher le profil
+            profileData.textContent = JSON.stringify(data, null, 2);
+            profileSection.classList.add("active");
+
+            messageDiv.innerHTML =
+              '<div class="success">✓ Profil récupéré et stocké dans le localStorage</div>';
+          } else {
+            messageDiv.innerHTML = `<div class="error">✗ ${data.message}</div>`;
+            if (response.status === 401) {
+              localStorage.clear();
+            }
+          }
+        } catch (error) {
+          messageDiv.innerHTML = `<div class="error">✗ Erreur: ${error.message}</div>`;
+        }
+      }
+
+      // Fonction de déconnexion
+      function logout() {
+        localStorage.clear();
+        document.getElementById("message").innerHTML =
+          '<div class="info">Déconnecté. localStorage vidé.</div>';
+        document.getElementById("profileSection").classList.remove("active");
+        document.getElementById("username").value = "";
+        document.getElementById("password").value = "";
+      }
+
+      // Vérifier au chargement si un token existe
+      window.onload = function () {
+        const token = localStorage.getItem("token");
+        const profile = localStorage.getItem("profile");
+
+        if (token && profile) {
+          document.getElementById("message").innerHTML =
+            '<div class="info">Token trouvé dans le localStorage</div>';
+          document.getElementById("profileData").textContent = JSON.stringify(
+            JSON.parse(profile),
+            null,
+            2
+          );
+          document.getElementById("profileSection").classList.add("active");
+        }
+      };
+    </script>
+  </body>
+</html>
